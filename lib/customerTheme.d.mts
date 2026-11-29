@@ -1,6 +1,6 @@
-export type CustomerTheme={primary:string;secondary:string;topRight:string;bottomLeft:string;background:string;font:string};
+export type CustomerTheme={primary:string;secondary:string;topRight:string;bottomLeft:string;font:string};
 export const DEFAULT_THEME: Readonly<CustomerTheme>;
-export const PROTECTED_THEME: Readonly<{panel:string;text:string;muted:string;border:string;scrollbar:string}>;
+export const PROTECTED_THEME: Readonly<{background:string;panel:string;text:string;muted:string;border:string;scrollbar:string}>;
 export function normalizeStoredTheme(value:unknown):CustomerTheme;
 export const FONT_STACKS: Readonly<Record<string,string>>;
 export function themeFontUrl(font:string):string|null;

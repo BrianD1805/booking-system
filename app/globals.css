@@ -14,6 +14,7 @@
   --danger: #b83232;
   --radius: 26px;
   --shadow: 0 22px 70px rgba(51, 102, 153, 0.13);
+  --zipbook-app-canvas: radial-gradient(circle at top left, rgba(51, 102, 153, 0.16), transparent 30%), linear-gradient(135deg, #f8fbff 0%, #edf6ff 100%);
 }
 
 * { box-sizing: border-box; }
@@ -22,9 +23,7 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(51, 102, 153, 0.16), transparent 30%),
-    linear-gradient(135deg, #f8fbff 0%, #edf6ff 100%);
+  background: var(--zipbook-app-canvas);
   font-family: 'Ubuntu', Arial, Helvetica, sans-serif;
 }
 
@@ -6808,7 +6807,7 @@ button.admin-password-eye .admin-password-eye-slash {
 }
 
 /* Ver-0.063.14 — targeted customer booking and account refinements. */
-.booking-workflow.is-open { background: #ffffff; }
+
 .booking-workflow .workflow-card,
 .booking-workflow .workflow-card > .workflow-head,
 .booking-workflow .workflow-card > .flow-step,
@@ -6847,14 +6846,14 @@ button.admin-password-eye .admin-password-eye-slash {
   .client-book-shell .client-home-icon-wrap { margin-top: 4px; }
 }
 
-/* Ver-0.063.15: solid white customer booking canvas, without grey shadow bleed. */
-.client-book-shell .booking-workflow.is-open { background: #fff !important; }
+/* Ver-0.066.3: protected shared canvas; keep the inner booking panels white. */
+.client-book-shell:not(.zb-book-embedded) :is(.booking-workflow.is-open,.time-picker-popup,.booking-success-page) { background: var(--zipbook-app-canvas); }
 .client-book-shell .booking-workflow.is-open > .workflow-card { background: #fff !important; box-shadow: none; }
 .client-book-shell .booking-workflow.is-open > .workflow-card > :is(.workflow-head,.flow-step,.workflow-actions),
 .client-book-shell .booking-workflow.is-open .diary-inline-actions { background: #fff !important; box-shadow: none; }
 @media (max-width: 760px) { .client-book-shell .client-home-icon-wrap { margin-top: 29px; } }
 
-body:has(.client-book-shell .booking-workflow.is-open) { background: #fff; }
+
 
 /* Ver-0.063.16 — blue brand palette; field borders only, retaining focus and layout. */
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=image]):not([type=button]):not([type=submit]):not([type=reset]),

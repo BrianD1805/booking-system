@@ -1,8 +1,5 @@
 /* Ver-0.065.3: allowlisted customer branding only. Shared UI tokens remain
    untouched, including components rendered into portals. No layout overrides. */
-body:has(#zb-customer-theme):not(:has(.zb-book-embedded,.booking-workflow.is-open,.client-auth-popup,.booking-success-page)) {
-  background: var(--zb-theme-bg);
-}
 body:has(#zb-customer-theme) .client-book-shell {
   font-family: var(--zb-theme-font);
 }

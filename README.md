@@ -1,3 +1,7 @@
+## Ver-0.066.3 — Protected Booking App Background
+
+The standard ZipBook canvas is shared across standalone Home, booking steps, time selection and confirmation. Client branding cannot change the app background. Embedded mode stays transparent; panels remain white. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_066_3.md.
+
 ## Ver-0.066.2 — Website Installation, FAQs and Social Sharing
 
 New `/installation` guide, copyable current integration examples, FAQs, permanent redirect from retired `/widget`, and original square social image. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_066_2.md.

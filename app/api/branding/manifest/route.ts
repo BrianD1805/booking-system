@@ -13,7 +13,7 @@ export async function GET(request:NextRequest) {
       const version=tenant.legacy ? null : await getLogoVersion();
       const manifest=businessManifest(tenant.legacy ? 'ZipBook' : tenant.name, tenant.legacy ? null : version);
       const theme=tenant.legacy ? null : await getCustomerTheme().catch(()=>null);
-      if(theme){manifest.theme_color=theme.primary;manifest.background_color=theme.background;}
+      if(theme){manifest.theme_color=theme.primary;}
       return NextResponse.json(manifest,
         {headers:{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'private, no-store, max-age=0','Vary':'Host'}});
     } catch {

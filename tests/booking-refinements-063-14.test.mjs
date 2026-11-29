@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 const css=read('app/globals.css'), page=read('app/book/page.tsx');
-test('booking backdrop is white and input focus is soft grey',()=>{
- assert.match(css,/\.booking-workflow\.is-open \{ background: #ffffff/);
+test('booking panel is white and input focus is soft grey',()=>{
+ assert.match(css,/\.client-book-shell \.booking-workflow\.is-open > \.workflow-card \{ background: #fff !important/);
  assert.match(css,/\.client-book-shell \.client-auth-popup :is\(input, textarea\):focus \{[^}]*#e5ebf2/);
 });
 test('notes spacing and mobile home sizing are scoped',()=>{
