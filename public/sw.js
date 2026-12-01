@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zipbook-v0.066.3';
+const CACHE_NAME = 'zipbook-v0.067';
 const CORE_ASSETS = [
   '/',
   '/book',

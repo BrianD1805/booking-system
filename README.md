@@ -1,3 +1,7 @@
+## Ver-0.067 — Performance & Loading Optimisation
+
+Standalone booking startup avoids the frame lookup only for confirmed top-level document requests (framing denied), batches settings reads, loads independent client requests concurrently, shows a server-rendered loading shell, and defers font downloads. Timing headers and logs support production measurement. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_067.md.
+
 ## Ver-0.066.3 — Protected Booking App Background
 
 The standard ZipBook canvas is shared across standalone Home, booking steps, time selection and confirmation. Client branding cannot change the app background. Embedded mode stays transparent; panels remain white. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_066_3.md.

@@ -221,10 +221,10 @@ export default function BookPage() {
   const [businessInfo, setBusinessInfo] = useState<{name:string;legacy:boolean;publicBookings?:boolean} | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [tenantContextSettled, setTenantContextSettled] = useState(false);
-  useEffect(()=>{void fetch('/api/demo/session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>setDemoMode(Boolean(v?.active && v?.realDemo))).catch(()=>undefined);},[]);
+  useEffect(()=>{if(!['zipbook.app','www.zipbook.app','localhost','127.0.0.1'].includes(window.location.hostname))return;void fetch('/api/demo/session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>setDemoMode(Boolean(v?.active && v?.realDemo))).catch(()=>undefined);},[]);
   useEffect(() => {
     let cancelled = false;
-    void fetch('/api/tenant-context',{cache:'no-store'}).then(async response => {
+    void fetch('/api/tenant-context',{cache:'no-store',signal:AbortSignal.timeout(20000)}).then(async response => {
       if (!response.ok) return;
       const payload = await response.json();
       if (!cancelled) setBusinessInfo(payload.tenant);
@@ -235,7 +235,7 @@ export default function BookPage() {
   // returns the uploaded business logo or redirects to the correct ZipBook icon.
   // Never paint the default logo first and swap it after a client-side fetch.
   const bookingLogo = '/api/branding/icon?size=192';
-  const headerLogo = '/api/branding/icon?size=72';
+  const headerLogo = bookingLogo; // Same URL lets the browser reuse the image request.
   const [clientLoginStage, setClientLoginStage] = useState<LoginStage>('login');
   const [clientLoginCountryInput, setClientLoginCountryInput] = useState(phoneCountryLabel(DEFAULT_PHONE_COUNTRY));
   const [clientCountryManuallyChanged, setClientCountryManuallyChanged] = useState(false);
@@ -277,10 +277,10 @@ export default function BookPage() {
   const { practiceSettings, procedures, blockedDates, blockedTimes, practitioners } = bootstrap;
   const practiceTimeZone = practiceSettings.timezone || 'Africa/Nairobi';
   useEffect(() => {
-    if (loading || initialPracticeDateSynced.current) return;
+    if (loading || error || initialPracticeDateSynced.current) return;
     initialPracticeDateSynced.current = true;
     setSelectedDate(previous => previous === getPracticeToday() ? getPracticeToday(new Date(), practiceTimeZone) : previous);
-  }, [loading, practiceTimeZone]);
+  }, [loading, error, practiceTimeZone]);
   const showTime = (_date: string, time: string) => time;
   const showRange = (_date: string, start: string, end: string) => `${start}–${end}`;
   const selectedProcedure = useMemo(() => procedures.find((item) => item.id === procedureId) ?? procedures[0], [procedureId, procedures]);
@@ -1066,6 +1066,7 @@ export default function BookPage() {
           </button>
           {embedded && <button className="client-login-icon-button embed-account-action" type="button" onClick={() => openClientLogin(clientProfile ? 'signed-in' : 'login')}>{clientProfile ? 'My account' : 'Login / Sign up'}</button>}
         </div>
+        {loading && !bookingOpen && <p className="zb-book-connecting" role="status"><span className="zb-book-startup-spinner" aria-hidden="true"/>Connecting to the booking service…</p>}
         {demoMode && (
           <div className="client-signed-in-note" role="status"><strong>Public demo:</strong> Test the real customer booking app. You can book as a guest or choose Login / Sign up. <a href="/demo">Return to demo options</a>.</div>
         )}

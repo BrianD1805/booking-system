@@ -1,4 +1,8 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { BookingLoading } from './BookingLoading';
+import { DeferredFont } from '@/components/DeferredFont';
+import { BookingThemeColor } from './BookingThemeColor';
 import { customerThemeForPage } from '@/lib/customerThemeRequest';
 import { themeVariables,themeFontUrl } from '@/lib/customerTheme.mjs';
 import './customer-theme.css';
@@ -16,16 +20,15 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = 'force-dynamic';
-export async function generateViewport(): Promise<Viewport> {
-  const theme=await customerThemeForPage();
-  return {themeColor:theme?.primary ?? '#336699'};
+export default function BookLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <Suspense fallback={<BookingLoading />}><ThemedBooking>{children}</ThemedBooking></Suspense>;
 }
 
-export default async function BookLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+async function ThemedBooking({children}: Readonly<{children:React.ReactNode}>) {
   const theme=await customerThemeForPage();
   if(!theme)return children;
   // Values are validated hex colours and fixed font stacks, never arbitrary website CSS.
   const variables=Object.entries(themeVariables(theme)).map(([k,v])=>`${k}:${v}`).join(';');
   const fontUrl=themeFontUrl(theme.font);
-  return <>{fontUrl&&<link rel="stylesheet" href={fontUrl} referrerPolicy="no-referrer" />}<style>{`body:has(#zb-customer-theme){${variables}}`}</style><div id="zb-customer-theme" hidden aria-hidden="true" />{children}</>;
+  return <><BookingThemeColor color={theme.primary} />{fontUrl&&<DeferredFont href={fontUrl} />}<style>{`body:has(#zb-customer-theme){${variables}}`}</style><div id="zb-customer-theme" hidden aria-hidden="true" />{children}</>;
 }

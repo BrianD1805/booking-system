@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fallbackBootstrap, type Booking, type BookingStatus, type BootstrapData } from '@/lib/mockData';
 import { makeAdminAuthHeaders } from '@/components/admin/AdminAuthGate';
+import { loadInitialBookingData } from '@/lib/bookingPerformance.mjs';
 import { showAdminToast } from '@/components/admin/AdminToast';
 
 type BookingInput = {
@@ -51,40 +52,52 @@ export function useBookingDatabase(selectedDate?: string, mode: 'admin' | 'clien
     lastRefreshedAt: ''
   });
 
-  const loadBootstrap = useCallback(async () => {
-    const response = await fetch(mode === 'admin' ? '/api/bootstrap?view=admin' : '/api/bootstrap', { cache: 'no-store', headers: mode === 'admin' ? makeAdminAuthHeaders() : {} });
+  const refreshController = useRef<AbortController | null>(null);
+  const loadBootstrap = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetch(mode === 'admin' ? '/api/bootstrap?view=admin' : '/api/bootstrap', { cache: 'no-store', signal, headers: mode === 'admin' ? makeAdminAuthHeaders() : {} });
     const payload = await parseJsonResponse<BootstrapData>(response);
-    setState((current) => ({ ...current, bootstrap: payload }));
+    if (!signal?.aborted) setState((current) => ({ ...current, bootstrap: payload }));
     return payload;
   }, [mode]);
 
-  const loadBookings = useCallback(async () => {
+  const loadBookings = useCallback(async (signal?: AbortSignal) => {
     const query = selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : '';
     const headers = new Headers(mode === 'admin' ? makeAdminAuthHeaders() : {});
     if (mode === 'client' && clientSessionToken) headers.set('Authorization', `Bearer ${clientSessionToken}`);
-    const response = await fetch(`${mode === 'admin' ? '/api/bookings' : '/api/availability'}${query}`, { cache: 'no-store', headers });
+    const response = await fetch(`${mode === 'admin' ? '/api/bookings' : '/api/availability'}${query}`, { cache: 'no-store', signal, headers });
     const payload = await parseJsonResponse<{ bookings: Booking[] }>(response);
-    setState((current) => ({ ...current, bookings: payload.bookings, lastRefreshedAt: new Date().toISOString() }));
+    if (!signal?.aborted) setState((current) => ({ ...current, bookings: payload.bookings, lastRefreshedAt: new Date().toISOString() }));
     return payload.bookings;
   }, [selectedDate, mode, clientSessionToken]);
 
   const refresh = useCallback(async () => {
+    refreshController.current?.abort();
+    const controller = new AbortController();
+    refreshController.current = controller;
+    const signal=controller.signal;
+    let timedOut=false;
+    const timer=mode==='client' ? setTimeout(()=>{timedOut=true;controller.abort();},20000) : undefined;
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
-      await loadBootstrap();
-      await loadBookings();
+      if(mode==='client') await loadInitialBookingData(()=>loadBootstrap(signal),()=>loadBookings(signal));
+      else { await loadBootstrap(signal); await loadBookings(signal); }
     } catch (error) {
-      setState((current) => ({
+      if(refreshController.current===controller && (!signal.aborted || timedOut)) setState((current) => ({
         ...current,
-        error: error instanceof Error ? error.message : 'Could not connect to Netlify Database.'
+        error: timedOut ? 'The booking service is taking longer than expected. Please retry.' : error instanceof Error ? error.message : 'Could not connect to the booking service.'
       }));
     } finally {
-      setState((current) => ({ ...current, loading: false }));
+      clearTimeout(timer);
+      if(refreshController.current===controller && (!signal.aborted || timedOut)) {
+        setState((current) => ({ ...current, loading: false }));
+        if(mode==='client') performance.mark('zipbook-booking-data-settled');
+      }
     }
-  }, [loadBootstrap, loadBookings]);
+  }, [loadBootstrap, loadBookings, mode]);
 
   useEffect(() => {
     void refresh();
+    return ()=>{refreshController.current?.abort();refreshController.current=null;};
   }, [refresh]);
 
   // Ver-0.032 database compute guardrail:

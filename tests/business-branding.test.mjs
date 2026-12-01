@@ -48,7 +48,7 @@ test('booking page requests tenant-specific logo on first paint without showing 
   const layout=read('app/book/layout.tsx');
   const imageApi=read('app/api/branding/icon/route.ts');
   assert.match(page,/const bookingLogo = '\/api\/branding\/icon\?size=192'/);
-  assert.match(page,/const headerLogo = '\/api\/branding\/icon\?size=72'/);
+  assert.match(page,/const headerLogo = bookingLogo/);
   assert.match(page,/<img src=\{bookingLogo\}/);
   assert.match(page,/<img src=\{headerLogo\}/);
   assert.doesNotMatch(page,/businessLogoVersion|setBusinessLogoVersion/);

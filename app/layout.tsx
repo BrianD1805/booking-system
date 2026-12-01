@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { DeferredFont } from '@/components/DeferredFont';
 import { RegisterServiceWorker } from './register-sw';
 import { ZIPBOOK_DOMAINS } from '@/lib/domains';
 
@@ -66,7 +67,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><RegisterServiceWorker />{children}</body>
+      <body><DeferredFont href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700;800&display=swap" /><RegisterServiceWorker />{children}</body>
     </html>
   );
 }

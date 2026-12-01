@@ -1,4 +1,4 @@
-export const APP_VERSION = 'Ver-0.066.3';
+export const APP_VERSION = 'Ver-0.067';
 
 export const ZIPBOOK_DOMAINS = {
   client: 'https://zipbook.app',

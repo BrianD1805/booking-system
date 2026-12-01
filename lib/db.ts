@@ -931,16 +931,28 @@ export async function deleteAdminDataCustomerAndBookings(customerId: string, act
 export function invalidateBootstrapCache() { /* bootstrap is always fetched afresh */ }
 export async function getBootstrapData(): Promise<BootstrapData> {
   const database = db();
-  const [practiceRows, procedureRows, blockedDateRows, blockedTimeRows, practitionerRows, practitionerWorkingHourRows, practitionerProcedureRows, practitionerBlockedTimeRows] = await Promise.all([
-    database.sql<PracticeRow>`SELECT * FROM practices WHERE id = ${currentTenant().practiceId} LIMIT 1`,
-    database.sql<ProcedureRow>`SELECT id, name, duration_minutes, price_guide FROM procedures WHERE practice_id = ${currentTenant().practiceId} AND active = TRUE ORDER BY display_order, name`,
-    database.sql<BlockedDateRow>`SELECT blocked_date::text AS blocked_date, reason FROM blocked_dates WHERE practice_id = ${currentTenant().practiceId} ORDER BY blocked_date`,
-    database.sql<BlockedTimeRow>`SELECT id, blocked_date::text AS blocked_date, start_time::text AS start_time, end_time::text AS end_time, reason FROM blocked_times WHERE practice_id = ${currentTenant().practiceId} ORDER BY blocked_date, start_time`,
-    database.sql<PractitionerRow>`SELECT id, name, role, active, display_order FROM practitioners WHERE practice_id = ${currentTenant().practiceId} ORDER BY display_order, name`,
-    database.sql<PractitionerWorkingHourRow>`SELECT practitioner_id, day_of_week, start_time::text AS start_time, end_time::text AS end_time, active, lunch_break_enabled, lunch_break_start::text AS lunch_break_start, lunch_break_end::text AS lunch_break_end FROM practitioner_working_hours WHERE active = TRUE AND practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) ORDER BY practitioner_id, day_of_week`,
-    database.sql<PractitionerProcedureRow>`SELECT practitioner_id, procedure_id FROM practitioner_procedures WHERE practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) AND procedure_id IN (SELECT id FROM procedures WHERE practice_id = ${currentTenant().practiceId}) ORDER BY practitioner_id, procedure_id`,
-    database.sql<PractitionerBlockedTimeRow>`SELECT id, practitioner_id, blocked_date::text AS blocked_date, start_time::text AS start_time, end_time::text AS end_time, reason FROM practitioner_blocked_times WHERE practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) ORDER BY blocked_date, start_time`
-  ]);
+  // One scoped SQL statement (one RLS transaction) instead of eight separately
+  // acquired connections and transactions. No process-wide data cache.
+  const [snapshot] = await database.sql<{
+    practice: PracticeRow[];
+    procedures: ProcedureRow[];
+    blocked_dates: BlockedDateRow[];
+    blocked_times: BlockedTimeRow[];
+    practitioners: PractitionerRow[];
+    hours: PractitionerWorkingHourRow[];
+    assignments: PractitionerProcedureRow[];
+    practitioner_blocks: PractitionerBlockedTimeRow[];
+  }>`
+    SELECT
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT * FROM practices WHERE id = ${currentTenant().practiceId} LIMIT 1) q) AS practice,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT id, name, duration_minutes, price_guide FROM procedures WHERE practice_id = ${currentTenant().practiceId} AND active = TRUE ORDER BY display_order, name) q) AS procedures,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT blocked_date::text AS blocked_date, reason FROM blocked_dates WHERE practice_id = ${currentTenant().practiceId} ORDER BY blocked_date) q) AS blocked_dates,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT id, blocked_date::text AS blocked_date, start_time::text AS start_time, end_time::text AS end_time, reason FROM blocked_times WHERE practice_id = ${currentTenant().practiceId} ORDER BY blocked_date, start_time) q) AS blocked_times,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT id, name, role, active, display_order FROM practitioners WHERE practice_id = ${currentTenant().practiceId} ORDER BY display_order, name) q) AS practitioners,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT practitioner_id, day_of_week, start_time::text AS start_time, end_time::text AS end_time, active, lunch_break_enabled, lunch_break_start::text AS lunch_break_start, lunch_break_end::text AS lunch_break_end FROM practitioner_working_hours WHERE active = TRUE AND practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) ORDER BY practitioner_id, day_of_week) q) AS hours,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT practitioner_id, procedure_id FROM practitioner_procedures WHERE practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) AND procedure_id IN (SELECT id FROM procedures WHERE practice_id = ${currentTenant().practiceId}) ORDER BY practitioner_id, procedure_id) q) AS assignments,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM (SELECT id, practitioner_id, blocked_date::text AS blocked_date, start_time::text AS start_time, end_time::text AS end_time, reason FROM practitioner_blocked_times WHERE practitioner_id IN (SELECT id FROM practitioners WHERE practice_id = ${currentTenant().practiceId}) ORDER BY blocked_date, start_time) q) AS practitioner_blocks`;
+  const [practiceRows, procedureRows, blockedDateRows, blockedTimeRows, practitionerRows, practitionerWorkingHourRows, practitionerProcedureRows, practitionerBlockedTimeRows] = [snapshot?.practice ?? [], snapshot?.procedures ?? [], snapshot?.blocked_dates ?? [], snapshot?.blocked_times ?? [], snapshot?.practitioners ?? [], snapshot?.hours ?? [], snapshot?.assignments ?? [], snapshot?.practitioner_blocks ?? []];
 
   if (!practiceRows[0]) throw new Error('Practice settings were not found. Check that the Netlify Database migration has run.');
 

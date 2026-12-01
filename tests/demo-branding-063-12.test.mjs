@@ -10,7 +10,7 @@ test('new PNG icon family has correct dimensions',()=>{
 });
 test('legacy image and PWA use packaged assets; other tenants retain uploaded logos',()=>{
  assert.match(read('app/api/branding/icon/route.ts').toString(),/currentTenant\(\)\.legacy \? null : await getLogoData\(\)/);
- assert.match(read('app/api/branding/manifest/route.ts').toString(),/tenant\.legacy \? null : await getLogoVersion\(\)/);
+ assert.match(read('app/api/branding/manifest/route.ts').toString(),/tenant\.legacy \? \[null,null\] : await Promise\.all\(\[getLogoVersion\(\)/);
 });
 test('booking home colour changes preserve existing controls',()=>{
  const css=read('app/globals.css').toString();

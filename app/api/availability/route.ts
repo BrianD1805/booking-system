@@ -9,6 +9,7 @@ const noStore = { 'Cache-Control': 'private, no-store, max-age=0' };
 
 export async function GET(request: NextRequest) {
   return withTenantRequest(request, async () => {
+  const started=performance.now();
   if (currentTenant().publicBookings === false) return NextResponse.json({error:'Online bookings are not open yet.'},{status:403,headers:noStore});
   const date = request.nextUrl.searchParams.get('date');
   if (!isValidAvailabilityDate(date)) return NextResponse.json({ error: 'A valid appointment date is required.' }, { status: 400, headers: noStore });
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
   try {
     const bookings = await getPublicBookedSlots(date, token);
-    return NextResponse.json({ bookings }, { headers: noStore });
+    return NextResponse.json({ bookings }, { headers: {...noStore, 'Server-Timing': `zb_availability_data;dur=${(performance.now()-started).toFixed(1)}`} });
   } catch (error) {
     console.error('ZipBook availability lookup failed');
     return NextResponse.json({ error: 'Could not check appointment availability.' }, { status: 500, headers: noStore });

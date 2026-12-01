@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_HOSTS, CLIENT_HOSTS, ZIPBOOK_DOMAINS, isLocalHost, normaliseHost } from './lib/domains';
 import { classifyTenantHost } from './lib/tenantHost.mjs';
+import { isTopLevelBookingNavigation } from './lib/bookingPerformance.mjs';
 import { safeRemoteFramePolicy } from './lib/embedPolicy.mjs';
 
 const PUBLIC_FILE = /\.(.*)$/;
@@ -132,7 +133,10 @@ export async function proxy(request: NextRequest) {
     const response = NextResponse.next();
     const html = (request.headers.get('accept') || '').includes('text/html');
     const websitePage = pathname === '/book' || pathname.startsWith('/book/') || pathname === '/admin' || pathname.startsWith('/admin/');
-    const csp = websitePage && html ? await websiteFramePolicy(host,pathname,request) : "frame-ancestors 'none'";
+    const frameStarted=performance.now();
+    const standaloneBooking = pathname === '/book' && isTopLevelBookingNavigation(request.headers);
+    const csp = websitePage && html && !standaloneBooking ? await websiteFramePolicy(host,pathname,request) : "frame-ancestors 'none'";
+    if(websitePage && html) response.headers.append('Server-Timing', `zb_frame;dur=${(performance.now()-frameStarted).toFixed(1)}`);
     response.headers.set('Content-Security-Policy', csp);
     response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (websitePage) response.headers.set('Cache-Control','private, no-store, max-age=0');

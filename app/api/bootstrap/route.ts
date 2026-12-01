@@ -10,6 +10,7 @@ const noStore = { 'Cache-Control': 'private, no-store, max-age=0' };
 
 export async function GET(request: NextRequest) {
   return withTenantRequest(request, async () => {
+  const started=performance.now();
   const adminView = request.nextUrl.searchParams.get('view') === 'admin';
   if (!adminView && currentTenant().publicBookings === false) return NextResponse.json({error:'Online bookings are not open yet.'},{status:403,headers:noStore});
   if (adminView) {
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     const data = await getBootstrapData();
-    return NextResponse.json(adminView ? data : publicBootstrap(data), { headers: noStore });
+    return NextResponse.json(adminView ? data : publicBootstrap(data), { headers: {...noStore, 'Server-Timing': `zb_bootstrap_data;dur=${(performance.now()-started).toFixed(1)}`} });
   } catch {
     console.error('ZipBook bootstrap lookup failed');
     return NextResponse.json({ error: 'Could not load booking settings.' }, { status: 500, headers: noStore });
