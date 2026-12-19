@@ -1,3 +1,7 @@
+## Ver-0.067.2 — Global Embed Loading Experience
+
+Updated public HTML and React snippets render an opaque loading cover until the verified embedded welcome view is ready. Optional tenant-specific HTML/React connection hints are available in Website Integration, including for direct booking links. Existing host sites need to replace old widget code once; no changes to other website projects. Standalone and PWA performance from Ver-0.067.1 remains unchanged. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_067_2.md.
+
 ## Ver-0.067.1 — Instant Welcome Screen
 
 Booking content streams independently of theme resolution; authorised embeds reveal the welcome panel before booking-data readiness. Installed PWAs reuse immutable app assets without caching live data or access controls. Added startup timing diagnostics and browser profiling helper. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_067_1.md.

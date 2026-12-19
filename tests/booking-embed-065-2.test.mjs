@@ -25,26 +25,27 @@ function fixture({reduce=false,nested=false}={}) {
 }
 const sum=v=>v.reduce((a,b)=>a+b,0);
 const wheel=delta=>({type:'zipbook:embed:wheel',delta});
+const content={type:'zipbook:embed:height',height:400,contentReady:true};
 const ready={type:'zipbook:embed:ready'};
 test('desktop wheel messages accumulate into multiple paced frames rather than discrete jumps',()=>{
-  const f=fixture();f.msg(ready);f.msg(wheel(120));f.msg(wheel(120));assert.equal(f.steps.length,0);
+  const f=fixture();f.msg(ready);f.msg(content);f.msg(wheel(120));f.msg(wheel(120));assert.equal(f.steps.length,0);
   f.tick();assert.ok(f.steps[0]>0&&f.steps[0]<120);
   f.msg(wheel(120));f.drain();assert.ok(f.steps.length>5);assert.equal(sum(f.steps),360);f.clean();
 });
 test('scroll direction reverses without lingering momentum; native host gestures cancel pending animation',()=>{
-  const f=fixture();f.msg(ready);f.msg(wheel(300));f.tick();const start=f.steps.length;f.msg(wheel(-150));f.drain();assert.ok(f.steps.slice(start).every(x=>x<0));assert.equal(sum(f.steps.slice(start)),-150);
+  const f=fixture();f.msg(ready);f.msg(content);f.msg(wheel(300));f.tick();const start=f.steps.length;f.msg(wheel(-150));f.drain();assert.ok(f.steps.slice(start).every(x=>x<0));assert.equal(sum(f.steps.slice(start)),-150);
   f.msg(wheel(200));f.events.get('wheel')();const length=f.steps.length;f.drain();assert.equal(f.steps.length,length);f.clean();
 });
 test('reduced motion is immediate and nested scrollers hand unused distance to the page',()=>{
-  const f=fixture({reduce:true,nested:true});f.msg(ready);f.msg(wheel(160));assert.equal(f.host.scrollTop,100);assert.equal(sum(f.steps),60);f.msg(wheel(-140));assert.equal(f.host.scrollTop,0);assert.equal(sum(f.steps),20);f.clean();
+  const f=fixture({reduce:true,nested:true});f.msg(ready);f.msg(content);f.msg(wheel(160));assert.equal(f.host.scrollTop,100);assert.equal(sum(f.steps),60);f.msg(wheel(-140));assert.equal(f.host.scrollTop,0);assert.equal(sum(f.steps),20);f.clean();
 });
-test('loader is present immediately and only valid settled content removes it; timeout preserves fallback',()=>{
-  const f=fixture();assert.equal(f.loader.hidden,false);assert.equal(f.frame.style.visibility,'hidden');assert.equal(f.attrs.get('aria-busy'),'true');
-  f.msg(ready);f.msg({type:'zipbook:embed:height',height:400,contentReady:false});assert.equal(f.loader.hidden,false);
-  f.msg({type:'zipbook:embed:height',height:400,contentReady:true},'https://evil.test');assert.equal(f.loader.hidden,false);
-  [...f.timers.values()][0]();assert.equal(f.loader.dataset.state,'slow');assert.equal(f.frame.style.visibility,'');assert.match(f.label.textContent,/directly/);
-  f.msg({type:'zipbook:embed:height',height:400,contentReady:true});assert.equal(f.loader.hidden,true);assert.equal(f.attrs.has('aria-busy'),false);
-  f.frameEvents.get('load')();assert.equal(f.loader.hidden,false);assert.equal(f.frame.style.visibility,'hidden');f.clean();assert.equal(f.timers.size,0);
+test('opaque loader is present immediately; only valid embedded content removes it',()=>{
+  const f=fixture();assert.equal(f.loader.hidden,false);assert.equal(f.frame.style.visibility,undefined);assert.equal(f.attrs.get('inert'),'');assert.equal(f.attrs.get('aria-hidden'),'true');assert.equal(f.attrs.get('tabindex'),'-1');
+  f.msg(ready);f.msg({type:'zipbook:embed:height',height:400,contentReady:false});assert.equal(f.loader.hidden,false);assert.equal(f.frame.style.height,'240px');
+  f.msg(content,'https://evil.test');assert.equal(f.loader.hidden,false);
+  [...f.timers.values()][0]();assert.equal(f.loader.dataset.state,'slow');assert.equal(f.frame.style.visibility,undefined);assert.match(f.label.textContent,/directly/);assert.equal(f.loader.hidden,false);
+  f.msg(content);assert.equal(f.loader.hidden,true);assert.equal(f.attrs.size,0);assert.equal(f.frame.style.height,'400px');
+  f.frameEvents.get('load')();assert.equal(f.loader.hidden,true);assert.equal(f.frame.style.visibility,undefined);f.clean();assert.equal(f.timers.size,0);
 });
 test('both generated customer snippets contain accessible centred host loader and animation, never staff snippets',()=>{
   for(const s of [bookingHtmlSnippet('spbio'),reactEmbedSnippet('spbio','public')]) {

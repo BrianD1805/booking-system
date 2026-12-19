@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zipbook-v0.067.1';
+const CACHE_NAME = 'zipbook-v0.067.2';
 // /installation and /book documents always use the network.
 // Install only static assets: no extra tenant lookup for /book while the
 // visitor's first booking data requests are competing for connections.

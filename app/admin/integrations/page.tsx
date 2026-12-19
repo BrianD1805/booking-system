@@ -6,7 +6,7 @@ import { Header } from '@/components/Header';
 import { APP_VERSION } from '@/lib/domains';
 import { makeAdminAuthHeaders } from '@/components/admin/AdminAuthGate';
 import { showAdminToast } from '@/components/admin/AdminToast';
-import { normaliseWebsiteOrigin, businessEmbedUrls, bookingHtmlSnippet, adminHtmlSnippet, reactEmbedSnippet } from '@/lib/embedPolicy.mjs';
+import { normaliseWebsiteOrigin, businessEmbedUrls, bookingPreconnectSnippet, reactPreconnectSnippet, bookingHtmlSnippet, adminHtmlSnippet, reactEmbedSnippet } from '@/lib/embedPolicy.mjs';
 
 type Website = {id:string;origin:string;public_embed_enabled:boolean;admin_embed_enabled:boolean};
 type Payload = {tenantSlug:string;name:string;publicBookings:boolean;websites:Website[]};
@@ -91,11 +91,16 @@ export default function WebsiteIntegrationsPage() {
         {!data.publicBookings&&<div className="notice soft" role="status">Online bookings are not published for this business yet. You can prepare the link, but customers cannot book until public bookings are enabled.</div>}
         <CopyPanel name="Direct booking URL" description="Use this as the destination of a Book now button." content={urls.booking}/>
         <CopyPanel name="HTML booking button" description="Paste into an HTML block or your site's source." content={`<a href="${urls.booking}" target="_blank" rel="noopener noreferrer">Book an appointment</a>`}/>
+        <h3>Optional: connect to ZipBook sooner</h3>
+        <p className="mini-copy">For both direct links and embedded bookings. Add one of the following to your website’s shared layout so the browser can start connecting before a customer selects a booking link. These hints do not load booking data, install the app or grant iframe permission; browsers decide whether to reuse the connection.</p>
+        <CopyPanel name="HTML preconnect and DNS-prefetch" description="Insert both lines once inside the site-wide HTML head (or your website builder’s global head code), not the booking button or widget body." content={bookingPreconnectSnippet(slug)}/>
+        <CopyPanel name="React / Next.js connection hints" description="React 19 / Next.js App Router: save as ZipBookConnectionHints.jsx, import and render <ZipBookConnectionHints /> once in the root layout, inside the body. Use this instead of the HTML hints." content={reactPreconnectSnippet(slug)}/>
+        <p className="mini-copy">Connection hints are optional and may contact the ZipBook origin before a visitor clicks Book. Review your website’s privacy information; actual speed depends on the browser and network.</p>
       </section>
       <section className="card clean-panel settings-054-section">
-        <div className="settings-054-section-heading"><div><span className="settings-054-eyebrow">Step 3</span><h2>Embed public bookings</h2><p>Paste the snippet into a custom HTML block in a website builder or an HTML file. Enable public-booking permission for that website first.</p></div></div>
-        <CopyPanel name="HTML booking iframe" description="Responsive booking iframe with automatic height and host-page scrolling. Paste the complete HTML including the script." content={bookingHtmlSnippet(slug)} disabled={!allowedPublic}/>
-        <CopyPanel name="React / Next.js booking component" description="Save the complete snippet as ZipBookBooking.jsx and render it in your page. It includes automatic height and host-page scrolling." content={reactEmbedSnippet(slug,'public')} disabled={!allowedPublic}/>
+        <div className="settings-054-section-heading"><div><span className="settings-054-eyebrow">Step 3</span><h2>Embed public bookings</h2><p>Paste the snippet into a custom HTML block in a website builder or an HTML file. Enable public-booking permission for that website first. Replace any older public embed snippet with the complete current code to get the improved loading screen.</p></div></div>
+        <CopyPanel name="HTML booking iframe" description="Responsive booking iframe with a centred loading cover, automatic height and host-page scrolling. Paste the complete HTML including the script." content={bookingHtmlSnippet(slug)} disabled={!allowedPublic}/>
+        <CopyPanel name="React / Next.js booking component" description="Save the complete snippet as ZipBookBooking.jsx and render it in your page. It includes a centred loading cover, automatic height and host-page scrolling." content={reactEmbedSnippet(slug,'public')} disabled={!allowedPublic}/>
       </section>
       <section className="card clean-panel settings-054-section">
         <div className="settings-054-section-heading"><div><span className="settings-054-eyebrow">Step 4</span><h2>Secure staff diary</h2><p>For authorised staff only. Website visitors see the staff sign-in screen, never client records. Give diary embedding permission only to websites you trust and control.</p></div></div>
