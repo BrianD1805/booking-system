@@ -1,3 +1,7 @@
+## Ver-0.067.1 — Instant Welcome Screen
+
+Booking content streams independently of theme resolution; authorised embeds reveal the welcome panel before booking-data readiness. Installed PWAs reuse immutable app assets without caching live data or access controls. Added startup timing diagnostics and browser profiling helper. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_067_1.md.
+
 ## Ver-0.067 — Performance & Loading Optimisation
 
 Standalone booking startup avoids the frame lookup only for confirmed top-level document requests (framing denied), batches settings reads, loads independent client requests concurrently, shows a server-rendered loading shell, and defers font downloads. Timing headers and logs support production measurement. No SQL or environment changes. See FULL_PROGRAM_RELEASE_VER_0_067.md.

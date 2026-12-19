@@ -101,11 +101,24 @@ export function getMaskedSupabaseConnectionString() {
 }
 
 // Only this narrow resolver uses the connection role. All booking queries must use the scoped role above.
-export async function lookupTenant(defaultId: string | null, slug: string | null) {
-  const result = await getSupabasePool().query<{practice_id:string; tenant_slug:string; practice_name:string; onboarding_completed:boolean}>(
-    'SELECT r.*, p.onboarding_completed FROM public.zipbook_resolve_business($1, $2) r JOIN public.practices p ON p.id=r.practice_id', [defaultId, slug]);
-  const row = result.rows[0];
-  return row ? {practiceId:row.practice_id,tenantSlug:row.tenant_slug,name:row.practice_name, publicBookings: defaultId !== null || row.onboarding_completed === true} : null;
+export async function lookupTenant(defaultId: string | null, slug: string | null, timing?: (poolMs: number, queryMs: number) => void) {
+  const started = performance.now();
+  const connection = await getSupabasePool().connect();
+  const connected = performance.now();
+  let lookupError: Error | undefined;
+  try {
+    const result = await connection.query<{practice_id:string; tenant_slug:string; practice_name:string; onboarding_completed:boolean}>(
+      'SELECT r.*, p.onboarding_completed FROM public.zipbook_resolve_business($1, $2) r JOIN public.practices p ON p.id=r.practice_id', [defaultId, slug]);
+    const row = result.rows[0];
+    return row ? {practiceId:row.practice_id,tenantSlug:row.tenant_slug,name:row.practice_name, publicBookings: defaultId !== null || row.onboarding_completed === true} : null;
+  } catch (error) {
+    lookupError = error instanceof Error ? error : new Error("Tenant lookup failed.");
+    throw error;
+  } finally {
+    const finished = performance.now();
+    connection.release(lookupError);
+    timing?.(connected - started, finished - connected);
+  }
 }
 
 // Platform-only transactions. Never use for tenant booking requests. The caller

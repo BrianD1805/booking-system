@@ -220,7 +220,8 @@ export default function BookPage() {
   const modalHistoryRef = useRef(false);
   const [businessInfo, setBusinessInfo] = useState<{name:string;legacy:boolean;publicBookings?:boolean} | null>(null);
   const [demoMode, setDemoMode] = useState(false);
-  const [tenantContextSettled, setTenantContextSettled] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
+  useEffect(() => { performance.mark("zipbook-welcome-hydrated"); }, []);
   useEffect(()=>{if(!['zipbook.app','www.zipbook.app','localhost','127.0.0.1'].includes(window.location.hostname))return;void fetch('/api/demo/session',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>setDemoMode(Boolean(v?.active && v?.realDemo))).catch(()=>undefined);},[]);
   useEffect(() => {
     let cancelled = false;
@@ -228,7 +229,7 @@ export default function BookPage() {
       if (!response.ok) return;
       const payload = await response.json();
       if (!cancelled) setBusinessInfo(payload.tenant);
-    }).catch(()=>undefined).finally(()=>{if(!cancelled)setTenantContextSettled(true);});
+    }).catch(()=>undefined).finally(()=>{if(!cancelled)performance.mark("zipbook-tenant-context-settled");});
     return () => {cancelled=true;};
   }, []);
   // Request the tenant-scoped image as the very first logo. The image endpoint
@@ -347,22 +348,29 @@ export default function BookPage() {
 
   useEffect(() => {
     const storedToken = readClientSessionStorage();
-    if (!storedToken) return;
+    if (!storedToken) { setRestoringSession(false); performance.mark("zipbook-session-settled"); return; }
 
+    let cancelled = false;
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 20000);
     setClientLoginLoading(true);
     fetch('/api/client-login/session', {
       cache: 'no-store',
+      signal: controller.signal,
       headers: { Authorization: `Bearer ${storedToken}` }
     })
-      .then((response) => readJsonResponse<{ profile: ClientLoginProfile }>(response))
+      .then((response) => {
+        if (!cancelled && response.status === 401) writeClientSessionStorage();
+        return readJsonResponse<{ profile: ClientLoginProfile }>(response);
+      })
       .then((payload) => {
+        if (cancelled) return;
         setClientSessionToken(storedToken);
         applyClientProfile(payload.profile);
       })
-      .catch(() => {
-        writeClientSessionStorage();
-      })
-      .finally(() => setClientLoginLoading(false));
+      .catch(() => { /* Keep stored credentials on network failures; no session is trusted until verified. */ })
+      .finally(() => { clearTimeout(deadline); if (!cancelled) { setClientLoginLoading(false); setRestoringSession(false); performance.mark("zipbook-session-settled"); } });
+    return () => { cancelled = true; clearTimeout(deadline); controller.abort(); };
   }, []);
 
   useEffect(() => {
@@ -1030,7 +1038,11 @@ export default function BookPage() {
   }
 
   const embedView = successBooking ? 'success' : clientPasswordResetOpen ? `reset-${clientLoginStage}` : clientLoginOpen ? `account-${clientLoginStage}` : bookingOpen ? (timePickerOpen ? 'times' : `step-${step}`) : 'home';
-  const { embedded, root } = useBookingEmbed(embedView, !loading && tenantContextSettled);
+  // The host can reveal real welcome content as soon as the authorized embed
+  // handshake completes. Live booking readiness is separate from visibility.
+  const { embedded, root } = useBookingEmbed(embedView, true);
+  const bookingReady = !loading && !error && procedures.length > 0 && businessInfo?.publicBookings !== false && !restoringSession;
+  useEffect(() => { if (bookingReady) performance.mark("zipbook-booking-ready"); }, [bookingReady]);
 
   return (
     <main ref={root} className={`shell fresh-shell client-book-shell${embedded ? ' zb-book-embedded' : ''}`} data-embed-view={embedded ? embedView : undefined}>
@@ -1043,6 +1055,7 @@ export default function BookPage() {
           className="client-login-icon-button"
           type="button"
           aria-label={clientProfile ? 'Open my account' : 'Open login and sign up'}
+          disabled={restoringSession}
           onClick={() => openClientLogin(clientProfile ? 'signed-in' : 'login')}
         >
           <span aria-hidden="true">{clientProfile ? '✓' : '👤'}</span>
@@ -1061,12 +1074,12 @@ export default function BookPage() {
           {businessInfo?.legacy === false ? (businessInfo.publicBookings === false ? "Online appointments are not open yet. Please contact the business directly." : "Book as a guest or sign in to manage your appointments.") : "Book your appointment quickly and clearly, with your details ready when you sign in."}
         </p>
         <div className="client-home-actions">
-          <button className="button primary large-cta" type="button" disabled={loading || !!error || !procedures.length || businessInfo?.publicBookings === false} onClick={openBookingFlow}>
+          <button className="button primary large-cta" type="button" disabled={!bookingReady} onClick={openBookingFlow}>
             Make a booking
           </button>
-          {embedded && <button className="client-login-icon-button embed-account-action" type="button" onClick={() => openClientLogin(clientProfile ? 'signed-in' : 'login')}>{clientProfile ? 'My account' : 'Login / Sign up'}</button>}
+          {embedded && <button className="client-login-icon-button embed-account-action" type="button" disabled={restoringSession} onClick={() => openClientLogin(clientProfile ? 'signed-in' : 'login')}>{clientProfile ? 'My account' : 'Login / Sign up'}</button>}
         </div>
-        {loading && !bookingOpen && <p className="zb-book-connecting" role="status"><span className="zb-book-startup-spinner" aria-hidden="true"/>Connecting to the booking service…</p>}
+        {(loading || restoringSession) && !bookingOpen && <p className="zb-book-connecting" role="status"><span className="zb-book-startup-spinner" aria-hidden="true"/>Connecting to the booking service…</p>}
         {demoMode && (
           <div className="client-signed-in-note" role="status"><strong>Public demo:</strong> Test the real customer booking app. You can book as a guest or choose Login / Sign up. <a href="/demo">Return to demo options</a>.</div>
         )}

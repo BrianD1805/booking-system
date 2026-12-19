@@ -28,3 +28,10 @@ body:has(#zb-customer-theme) .client-book-shell :is(.client-home-topbar,.client-
   color: var(--zb-theme-secondary);
   border-color: var(--zb-theme-secondary);
 }
+
+/* Do not flash the platform's decorative corner colours before the
+   business theme is resolved. Layout, logo request and protected UI remain unchanged. */
+body:has(#zb-customer-theme-pending) .client-home-welcome::before,
+body:has(#zb-customer-theme-pending) .client-home-welcome::after {
+  background: transparent;
+}

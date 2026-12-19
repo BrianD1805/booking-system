@@ -1,41 +1,48 @@
-const CACHE_NAME = 'zipbook-v0.067';
+const CACHE_NAME = 'zipbook-v0.067.1';
+// /installation and /book documents always use the network.
+// Install only static assets: no extra tenant lookup for /book while the
+// visitor's first booking data requests are competing for connections.
 const CORE_ASSETS = [
-  '/',
-  '/book',
-  '/installation',
-  '/offline.html',
-  '/favicon.ico',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/apple-touch-icon.png',
-  '/og-image.png',
-  '/manifest-client.json',
-  '/manifest-admin.json'
+  '/offline.html', '/favicon.ico', '/icons/icon-192.png',
+  '/icons/icon-512.png', '/apple-touch-icon.png', '/og-image.png'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll((self.location.hostname.startsWith('admin.') || !['zipbook.app','www.zipbook.app','localhost','127.0.0.1','bookings-system.netlify.app'].includes(self.location.hostname)) ? CORE_ASSETS.filter((path) => !['/', '/book', '/installation'].includes(path)) : CORE_ASSETS))
-      .catch(() => undefined)
-  );
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME).then(async (cache) => {
+    await Promise.allSettled(CORE_ASSETS.map(path => cache.add(path)));
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('zipbook-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('zipbook-') && key !== CACHE_NAME).map(key => caches.delete(key)));
+    // Supported browsers can begin the document network request while the
+    // installed app's service worker starts up. Unsupported ones use fetch.
+    try { await self.registration.navigationPreload?.enable(); } catch { /* Optional. */ }
+    await self.clients.claim();
+  })());
 });
 
 function isNavigationRequest(request) {
   return request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
 }
 
-// API results and private/admin navigation are never stored in CacheStorage.
-// Restrict offline assets to the public shell and explicitly static resources.
+async function immutableAsset(request, event) {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  const cached = await cache?.match(request).catch(() => undefined);
+  if (cached) return cached;
+  const response = await fetch(request);
+  const policy = response.headers.get('cache-control') || '';
+  // Production Next.js fingerprinted assets only; no development bundles,
+  // HTML, booking data, auth, tenant-specific branding or frame policies.
+  if (cache && response.ok && !response.redirected && /(?:^|,\s*)immutable(?:,|$)/i.test(policy) && !/private|no-store/i.test(policy)) {
+    event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -46,28 +53,42 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (isNavigationRequest(event.request)) {
-    const publicShell = ['zipbook.app','www.zipbook.app','localhost','127.0.0.1','bookings-system.netlify.app'].includes(url.hostname) && !url.search && ['/', '/book', '/installation', '/offline.html'].includes(url.pathname);
-    event.respondWith(fetch(event.request).then((response) => {
-      if (publicShell && response.ok && !response.redirected) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => undefined);
+    // All documents are live network responses: never replay stale tenant,
+    // account, authorization or frame policy HTML. Offline is non-interactive.
+    event.respondWith((async () => {
+      try {
+        const preloaded = await Promise.resolve(event.preloadResponse).catch(() => undefined);
+        return preloaded || await fetch(event.request, { cache: 'no-store' });
+      } catch {
+        const cache = await caches.open(CACHE_NAME).catch(() => null);
+        return await cache?.match('/offline.html').catch(() => undefined) || new Response('You are offline. Please reconnect to use ZipBook.', {status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
       }
-      return response;
-    }).catch(async () => (publicShell ? await caches.match(event.request) : undefined) || caches.match('/offline.html')));
+    })());
     return;
   }
 
-  const staticAsset = url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || [
-    '/favicon.ico', '/apple-touch-icon.png', '/og-image.png', '/manifest-client.json', '/manifest-admin.json'
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(immutableAsset(event.request, event));
+    return;
+  }
+  // Unversioned icons and other explicitly static resources remain
+  // network-first so owner changes and release artwork are not stale.
+  const staticAsset = url.pathname.startsWith('/icons/') || [
+    '/favicon.ico', '/apple-touch-icon.png', '/og-image.png'
   ].includes(url.pathname);
   if (!staticAsset) return;
-  event.respondWith(fetch(event.request).then((response) => {
-    if (response.ok && !response.redirected) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => undefined);
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME).catch(() => null);
+    try {
+      const response = await fetch(event.request);
+      if (cache && response.ok && !response.redirected) {
+        event.waitUntil(cache.put(event.request, response.clone()).catch(() => undefined));
+      }
+      return response;
+    } catch {
+      return await cache?.match(event.request).catch(() => undefined) || Response.error();
     }
-    return response;
-  }).catch(() => caches.match(event.request)));
+  })());
 });
 
 self.addEventListener('push', (event) => {

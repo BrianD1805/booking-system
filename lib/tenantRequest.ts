@@ -13,13 +13,18 @@ export async function withTenantRequest(request: NextRequest, work: () => Promis
   const headers = { 'Cache-Control': 'private, no-store, max-age=0' };
   if (host.kind === 'unknown') return NextResponse.json({ error:'Business not found.' }, {status:404,headers});
   let tenant;
+  const lookupStarted = performance.now();
+  let lookupBreakdown = '';
   try {
-    tenant = await lookupTenant(host.kind === 'legacy' ? getDefaultPracticeId() : null, host.kind === 'business' ? host.slug : null);
+    tenant = await lookupTenant(host.kind === 'legacy' ? getDefaultPracticeId() : null, host.kind === 'business' ? host.slug : null, (poolMs, queryMs) => {
+      lookupBreakdown = `zb_tenant_pool;dur=${poolMs.toFixed(1)}, zb_tenant_query;dur=${queryMs.toFixed(1)}`;
+    });
   } catch {
     console.error('ZipBook tenant lookup unavailable.');
     return NextResponse.json({error:'Business service is temporarily unavailable.'},{status:503,headers});
   }
-  if (!tenant) return NextResponse.json({error:'Business not found or not active.'},{status:404,headers});
+  const lookupTiming = `zb_tenant_lookup;dur=${(performance.now()-lookupStarted).toFixed(1)}${lookupBreakdown ? ', '+lookupBreakdown : ''}`;
+  if (!tenant) return NextResponse.json({error:'Business not found or not active.'},{status:404,headers:{...headers,'Server-Timing':lookupTiming}});
   if (host.kind === 'business') {
     const path = request.nextUrl.pathname;
     if (path === '/api/client-login/request-code' || path === '/api/client-login/verify' || path === '/api/admin-data/bookings/past' || /^\/api\/admin-data\/customers\/[^/]+\/password$/.test(path)) {
@@ -30,7 +35,8 @@ export async function withTenantRequest(request: NextRequest, work: () => Promis
   // a short-lived demo capability to this particular request. Without it, the
   // original /book and customer account APIs behave exactly as before.
   const verifiedDemo = host.kind === 'legacy' ? getDemoSession(request) : null;
-  return runInTenant({ ...tenant, host:host.host, legacy:host.kind === 'legacy',
+  const workStarted = performance.now();
+  const response = await runInTenant({ ...tenant, host:host.host, legacy:host.kind === 'legacy',
     demoVisitor: Boolean(verifiedDemo), demoExpiresAt: verifiedDemo?.expiresAt ?? null }, async () => {
     if(isActiveRealDemoRequest()) {
       const path=request.nextUrl.pathname;
@@ -63,4 +69,7 @@ export async function withTenantRequest(request: NextRequest, work: () => Promis
     }
     return work();
   });
+  // Timings contain durations only, never the tenant identifier, token or query values.
+  response.headers.append('Server-Timing', `${lookupTiming}, zb_tenant_work;dur=${(performance.now()-workStarted).toFixed(1)}`);
+  return response;
 }

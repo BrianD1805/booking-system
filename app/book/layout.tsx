@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { BookingLoading } from './BookingLoading';
 import { DeferredFont } from '@/components/DeferredFont';
 import { BookingThemeColor } from './BookingThemeColor';
 import { customerThemeForPage } from '@/lib/customerThemeRequest';
@@ -21,14 +20,16 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 export default function BookLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <Suspense fallback={<BookingLoading />}><ThemedBooking>{children}</ThemedBooking></Suspense>;
+  // Stream the approved welcome screen without waiting for a remote theme.
+  // The independent boundary keeps a slow tenant/theme query out of the page's critical path.
+  return <><Suspense fallback={<span id="zb-customer-theme-pending" hidden />}><ThemedBooking /></Suspense>{children}</>;
 }
 
-async function ThemedBooking({children}: Readonly<{children:React.ReactNode}>) {
+async function ThemedBooking() {
   const theme=await customerThemeForPage();
-  if(!theme)return children;
+  if(!theme)return null;
   // Values are validated hex colours and fixed font stacks, never arbitrary website CSS.
   const variables=Object.entries(themeVariables(theme)).map(([k,v])=>`${k}:${v}`).join(';');
   const fontUrl=themeFontUrl(theme.font);
-  return <><BookingThemeColor color={theme.primary} />{fontUrl&&<DeferredFont href={fontUrl} />}<style>{`body:has(#zb-customer-theme){${variables}}`}</style><div id="zb-customer-theme" hidden aria-hidden="true" />{children}</>;
+  return <><BookingThemeColor color={theme.primary} />{fontUrl&&<DeferredFont href={fontUrl} />}<style>{`body:has(#zb-customer-theme){${variables}}`}</style><div id="zb-customer-theme" hidden aria-hidden="true" /></>;
 }
